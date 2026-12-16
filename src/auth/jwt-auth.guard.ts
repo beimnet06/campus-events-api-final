@@ -3,6 +3,7 @@ import {
   Injectable,
   ExecutionContext,
   UnauthorizedException,
+  Logger,
 } from '@nestjs/common';
 
 import { Reflector } from '@nestjs/core';
@@ -12,6 +13,8 @@ import { IS_PUBLIC_KEY } from './decorators/public.decorator.js';
 
 @Injectable()
 export class JwtAuthGuard extends AuthGuard('jwt') {
+  private readonly logger = new Logger(JwtAuthGuard.name);
+
   constructor(private readonly reflector: Reflector) {
     super();
   }
@@ -33,10 +36,9 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
   }
 
   handleRequest(err: any, user: any, info: any) {
-    console.log('JWT ERROR:', err?.message);
-    console.log('JWT INFO:', info?.message);
-
     if (err || !user) {
+      this.logger.warn('JWT authentication failed');
+
       throw err || new UnauthorizedException(
         info?.message || 'Unauthorized',
       );

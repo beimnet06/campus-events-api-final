@@ -8,6 +8,10 @@ import {
 
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
+import {
+  ThrottlerModule,
+  ThrottlerGuard,
+} from '@nestjs/throttler';
 
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
@@ -15,12 +19,22 @@ import { AuthModule } from './auth/auth.module.js';
 import { JwtAuthGuard } from './auth/jwt-auth.guard.js';
 import { EventsModule } from './events/events.module.js';
 import { LoggerMiddleware } from './common/middleware/logger.middleware.js';
+import { UploadsModule } from './uploads/uploads.module.js';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+
+    ThrottlerModule.forRoot([
+      {
+        ttl: 60000,
+        limit: 10,
+      },
+    ]),
+
     AuthModule,
     EventsModule,
+    UploadsModule,
   ],
 
   controllers: [AppController],
@@ -30,6 +44,10 @@ import { LoggerMiddleware } from './common/middleware/logger.middleware.js';
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
     },
   ],
 })

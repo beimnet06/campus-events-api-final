@@ -1,4 +1,3 @@
-
 export interface Event {
   id: string;
   title: string;
@@ -7,5 +6,6 @@ export interface Event {
   eventDate: string;
   category: string;
   isPublished: boolean;
-  organizerId:string;
+  organizerId: string;
+  imageUrl?: string;
 }

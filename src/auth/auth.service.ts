@@ -3,7 +3,10 @@ import {
   Injectable,
   ConflictException,
   UnauthorizedException,
+  Logger,
 } from '@nestjs/common';
+
+import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import { randomUUID } from 'node:crypto';
@@ -13,11 +16,14 @@ import { RegisterDto } from './dto/register.dto.js';
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   private users: AuthenticatedUser[] = [];
 
-  constructor(private readonly jwtService: JwtService) {
-    console.log('AuthService initialized');
-  }
+  constructor(
+    private readonly jwtService: JwtService,
+    private readonly configService: ConfigService,
+  ) {}
 
   async register(dto: RegisterDto) {
     const existingUser = this.users.find(
@@ -30,17 +36,30 @@ export class AuthService {
 
     const passwordHash = await argon2.hash(dto.password);
 
+    // Only approved email addresses can register as ORGANIZER.
+    const organizerEmails =
+      this.configService.get<string>('ORGANIZER_EMAILS') ?? '';
+
+    const approvedEmails = organizerEmails
+      .split(',')
+      .map((email) => email.trim().toLowerCase())
+      .filter(Boolean);
+
+    const isApprovedOrganizer = approvedEmails.includes(
+      dto.email.toLowerCase(),
+    );
+
     const newUser: AuthenticatedUser = {
       id: randomUUID(),
       username: dto.username,
       email: dto.email,
       passwordHash,
-      role: Role.STUDENT,
+      role: isApprovedOrganizer ? Role.ORGANIZER : Role.STUDENT,
     };
 
     this.users.push(newUser);
 
-    console.log('REGISTERED:', dto.email, 'Users:', this.users.length);
+    this.logger.log('New user registered');
 
     const { passwordHash: _, ...safeUser } = newUser;
 
@@ -54,15 +73,17 @@ export class AuthService {
     const payload = {
       sub: user.id,
       username: user.username,
+      email: user.email,
       role: user.role,
     };
 
     const accessToken = await this.jwtService.signAsync(payload);
 
+    const refreshSecret =
+      this.configService.getOrThrow<string>('JWT_REFRESH_SECRET');
+
     const refreshToken = await this.jwtService.signAsync(payload, {
-      secret:
-        process.env.JWT_REFRESH_SECRET ||
-        'classroom-refresh-secret-change-me',
+      secret: refreshSecret,
       expiresIn: '7d',
     });
 
@@ -70,8 +91,6 @@ export class AuthService {
   }
 
   async login(email: string, password: string) {
-    console.log('LOGIN:', email, 'Users:', this.users.length);
-
     const user = this.users.find(
       (item) => item.email === email,
     );
@@ -92,6 +111,8 @@ export class AuthService {
       refreshTokenHash: __,
       ...safeUser
     } = user;
+
+    this.logger.log('User login successful');
 
     return {
       access_token: tokens.accessToken,
@@ -132,6 +153,10 @@ export class AuthService {
       user.refreshTokenHash = undefined;
     }
 
-    return { message: 'Logged out successfully' };
+    this.logger.log('User logged out');
+
+    return {
+      message: 'Logged out successfully',
+    };
   }
 }

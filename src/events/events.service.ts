@@ -20,7 +20,6 @@ export class EventsService {
     private readonly eventPolicy: EventPolicy,
   ) {}
 
-  // Create a new event
   create(
     createEventDto: CreateEventDto,
     organizerId: string,
@@ -35,7 +34,6 @@ export class EventsService {
     return newEvent;
   }
 
-  // Update an existing event
   updateEvent(
     id: string,
     updateEventDto: UpdateEventDto,
@@ -51,7 +49,6 @@ export class EventsService {
     return event;
   }
 
-  // Update a session
   updateSession(
     eventId: string,
     sessionId: string,
@@ -70,7 +67,6 @@ export class EventsService {
     return session;
   }
 
-  // Get all published events with filtering, sorting and pagination
   findAll(query: FindEventsQueryDto) {
     const {
       category,
@@ -113,7 +109,6 @@ export class EventsService {
     return { items, total, page, limit, totalPages };
   }
 
-  // Get one event by ID
   findOne(id: string): Event {
     const event = events.find((event) => event.id === id);
 
@@ -124,7 +119,6 @@ export class EventsService {
     return event;
   }
 
-  // Get one published event by ID
   findPublishedOne(id: string): Event {
     const event = this.findOne(id);
 
@@ -135,7 +129,6 @@ export class EventsService {
     return event;
   }
 
-  // Get upcoming published events
   findUpcoming(): Event[] {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -147,18 +140,17 @@ export class EventsService {
     );
   }
 
-  // Get all sessions for an event
+  // Get sessions for a published event
   findSessions(eventId: string): Session[] {
-    this.findOne(eventId);
+    this.findPublishedOne(eventId);
 
     return sessions.filter(
       (session) => session.eventId === eventId,
     );
   }
 
-  // Get one session
   findOneSession(eventId: string, sessionId: string): Session {
-    this.findOne(eventId);
+    this.findPublishedOne(eventId);
 
     const session = sessions.find(
       (session) =>

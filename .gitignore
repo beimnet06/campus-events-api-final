@@ -1,3 +1,13 @@
 node_modules/
 .env
 dist/
+# Uploaded images
+uploads/
+
+# TypeScript build cache
+*.tsbuildinfo
+
+# Environment variables
+.env
+.env.*
+!.env.example
