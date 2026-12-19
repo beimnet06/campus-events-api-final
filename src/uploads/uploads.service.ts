@@ -7,6 +7,8 @@ import {
 
 import { unlink } from 'node:fs/promises';
 import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import sharp from 'sharp';
 
 @Injectable()
 export class UploadsService {
@@ -32,6 +34,42 @@ export class UploadsService {
       mimetype: file.mimetype,
       size: file.size,
     };
+  }
+
+  async processImage(file: Express.Multer.File) {
+    this.validateImage(file);
+
+    const filename = `${randomUUID()}.webp`;
+    const outputPath = join(process.cwd(), 'uploads', filename);
+
+    try {
+      const image = sharp(file.path);
+
+      await image
+        .rotate()
+        .resize({
+          width: 1200,
+          height: 1200,
+          fit: 'inside',
+          withoutEnlargement: true,
+        })
+        .webp({ quality: 80 })
+        .toFile(outputPath);
+
+      await unlink(file.path);
+
+      return {
+        filename,
+        mimetype: 'image/webp',
+        size: (await sharp(outputPath).metadata()).size,
+      };
+    } catch {
+      await unlink(outputPath).catch(() => undefined);
+
+      throw new BadRequestException(
+        'Invalid or unsupported image file',
+      );
+    }
   }
 
   async deleteImage(filename: string) {

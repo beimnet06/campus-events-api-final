@@ -53,7 +53,7 @@ export class EventsController {
     @Body() createEventDto: CreateEventDto,
     @Req() req: { user: AuthenticatedUser },
   ) {
-    return this.eventsService.create(createEventDto, req.user.id);
+    return this.eventsService.create(createEventDto, req.user);
   }
 
   @Patch(':id')
@@ -114,7 +114,6 @@ export class EventsController {
   @Get('upcoming')
   @ApiOperation({ summary: 'Get upcoming published events' })
   @ApiResponse({ status: 200, description: 'Upcoming events returned successfully' })
-  @ApiResponse({ status: 401, description: 'Unauthorized' })
   findUpcoming() {
     return this.eventsService.findUpcoming();
   }

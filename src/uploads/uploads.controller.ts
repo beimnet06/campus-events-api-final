@@ -38,7 +38,9 @@ export class UploadsController {
   ) {}
 
   @Post('image')
-  @ApiOperation({ summary: 'Upload an image' })
+  @ApiOperation({
+    summary: 'Upload and optimize an image using Sharp',
+  })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
@@ -56,17 +58,8 @@ export class UploadsController {
     FileInterceptor('file', {
       storage: diskStorage({
         destination: './uploads',
-        filename: (_req, file, callback) => {
-          const extensions: Record<string, string> = {
-            'image/jpeg': '.jpg',
-            'image/png': '.png',
-            'image/webp': '.webp',
-          };
-
-          callback(
-            null,
-            `${randomUUID()}${extensions[file.mimetype] ?? ''}`,
-          );
+        filename: (_req, _file, callback) => {
+          callback(null, `${randomUUID()}.upload`);
         },
       }),
       limits: {
@@ -93,7 +86,7 @@ export class UploadsController {
     }),
   )
   uploadImage(@UploadedFile() file: Express.Multer.File) {
-    return this.uploadsService.validateImage(file);
+    return this.uploadsService.processImage(file);
   }
 
   @Delete('image/:filename')

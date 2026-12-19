@@ -13,24 +13,58 @@ import type { UpdateSessionDto } from './dto/update-session.dto.js';
 
 import type { AuthenticatedUser } from '../auth/auth.model.js';
 import { EventPolicy } from './policies/event.policy.js';
+import { EmailService } from '../email/email.service.js';
+import { EventsGateway } from './events.gateway.js';
 
 @Injectable()
 export class EventsService {
   constructor(
     private readonly eventPolicy: EventPolicy,
+    private readonly emailService: EmailService,
+    private readonly eventsGateway: EventsGateway,
   ) {}
+
+  private escapeHtml(value: string): string {
+    return value.replace(/[&<>"']/g, (character) => {
+      const entities: Record<string, string> = {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;',
+      };
+
+      return entities[character];
+    });
+  }
 
   create(
     createEventDto: CreateEventDto,
-    organizerId: string,
+    user: AuthenticatedUser,
   ): Event {
     const newEvent: Event = {
       id: `evt-${Date.now()}`,
       ...createEventDto,
-      organizerId,
+      organizerId: user.id,
     };
 
     events.push(newEvent);
+
+    this.eventsGateway.notifyEventCreated(newEvent);
+
+    void this.emailService.sendEmail(
+      user.email,
+      'Campus Fair - Event Created',
+      `
+        <h2>Event Created Successfully</h2>
+        <p>Hello ${this.escapeHtml(user.username)},</p>
+        <p>Your event has been created successfully.</p>
+        <p><strong>Event:</strong> ${this.escapeHtml(newEvent.title)}</p>
+        <p><strong>Location:</strong> ${this.escapeHtml(newEvent.location)}</p>
+        <p>Thank you for using Campus Fair.</p>
+      `,
+    );
+
     return newEvent;
   }
 
@@ -46,6 +80,22 @@ export class EventsService {
     }
 
     Object.assign(event, updateEventDto);
+
+    this.eventsGateway.notifyEventUpdated(event);
+
+    void this.emailService.sendEmail(
+      user.email,
+      'Campus Fair - Event Updated',
+      `
+        <h2>Event Updated Successfully</h2>
+        <p>Hello ${this.escapeHtml(user.username)},</p>
+        <p>Your event has been updated successfully.</p>
+        <p><strong>Event:</strong> ${this.escapeHtml(event.title)}</p>
+        <p><strong>Location:</strong> ${this.escapeHtml(event.location)}</p>
+        <p>Thank you for using Campus Fair.</p>
+      `,
+    );
+
     return event;
   }
 
@@ -140,7 +190,6 @@ export class EventsService {
     );
   }
 
-  // Get sessions for a published event
   findSessions(eventId: string): Session[] {
     this.findPublishedOne(eventId);
 

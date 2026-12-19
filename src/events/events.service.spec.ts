@@ -1,12 +1,15 @@
 
 import { Test, TestingModule } from '@nestjs/testing';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { NotFoundException } from '@nestjs/common';
 
 import { EventsService } from './events.service.js';
 import { EventPolicy } from './policies/event.policy.js';
+import { EmailService } from '../email/email.service.js';
+import { EventsGateway } from './events.gateway.js';
+
 import { Role } from '../auth/auth.model.js';
 import type { AuthenticatedUser } from '../auth/auth.model.js';
-import { NotFoundException } from '@nestjs/common';
 
 describe('EventsService', () => {
   let service: EventsService;
@@ -45,7 +48,23 @@ describe('EventsService', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [EventsService, EventPolicy],
+      providers: [
+        EventsService,
+        EventPolicy,
+        {
+          provide: EmailService,
+          useValue: {
+            sendEmail: vi.fn(),
+          },
+        },
+        {
+          provide: EventsGateway,
+          useValue: {
+            notifyEventCreated: vi.fn(),
+            notifyEventUpdated: vi.fn(),
+          },
+        },
+      ],
     }).compile();
 
     service = module.get<EventsService>(EventsService);
@@ -104,8 +123,6 @@ describe('EventsService', () => {
       ),
     ).toThrow(NotFoundException);
   });
-
-  // Session authorization tests
 
   it('ORGANIZER should update their own session', () => {
     const result = service.updateSession(
